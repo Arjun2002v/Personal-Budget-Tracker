@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
+import PageHead from '../components/PageHead.jsx';
 import { api } from '../lib.js';
+
+// Each alert carries a text label, not just a colour
+const KIND = {
+  over: { label: 'Over budget', cls: 'red' },
+  warning: { label: 'Heads up', cls: 'amber' },
+  goal: { label: 'Goal', cls: 'green' },
+  reminder: { label: 'Reminder', cls: 'dark' },
+};
 
 export default function Alerts({ tick, unread }) {
   const [items, setItems] = useState([]);
@@ -13,21 +22,25 @@ export default function Alerts({ tick, unread }) {
 
   return (
     <>
+      <PageHead title="Alerts" />
       <div className="alerts-actions">
-        {perm !== 'unsupported' && (
-          <button className="text-btn" onClick={enablePush}>
-            {perm === 'granted' ? '✅ Device alerts on' : '🔔 Enable device alerts'}
+        {perm !== 'unsupported' ? (
+          <button className="btn ghost small" onClick={enablePush}>
+            {perm === 'granted' ? '✓ Phone alerts on' : '🔔 Turn on phone alerts'}
           </button>
-        )}
+        ) : <span />}
         <button className="text-btn" onClick={() => api('/notifications/read-all', { method: 'POST' })}>Mark all read</button>
       </div>
-      {items.length === 0 && <div className="empty">🎉 No alerts — you're within budget.</div>}
+      {items.length === 0 && <div className="empty-state">🎉 No alerts — you're within budget.</div>}
       <ul className="alert-list">
         {items.map((n) => (
-          <li key={n.id} className={`${n.level} ${n.is_read ? '' : 'unread'}`}>
-            <h4>{n.title}</h4>
+          <li key={n.id} className={n.is_read ? '' : 'unread'}>
+            <div className="alert-top">
+              <h4>{n.title}</h4>
+              <span className={`pill ${KIND[n.level]?.cls ?? 'grey'}`}>{KIND[n.level]?.label ?? n.level}</span>
+            </div>
             <p>{n.message}</p>
-            <time>{new Date(n.created_at).toLocaleString()}</time>
+            <time>{new Date(n.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</time>
           </li>
         ))}
       </ul>

@@ -22,7 +22,7 @@ export default function Login({ onLogin }) {
   return (
     <div className="login">
       <form className="card login-card" onSubmit={submit}>
-        <div className="login-logo">💰</div>
+        <div className="login-logo">₹</div>
         <h1>Budget</h1>
         <p className="muted">Enter your password to continue</p>
         <input type="password" autoFocus autoComplete="current-password" placeholder="Password"

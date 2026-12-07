@@ -2,8 +2,8 @@
 
 CREATE TABLE IF NOT EXISTS app_settings (
   id              INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
-  monthly_budget  NUMERIC(12,2) NOT NULL DEFAULT 2000 CHECK (monthly_budget >= 0),
-  currency        TEXT NOT NULL DEFAULT '$'
+  monthly_budget  NUMERIC(12,2) NOT NULL DEFAULT 30000 CHECK (monthly_budget >= 0),
+  currency        TEXT NOT NULL DEFAULT '₹'
 );
 INSERT INTO app_settings (id) VALUES (1) ON CONFLICT DO NOTHING;
 
@@ -99,11 +99,11 @@ CREATE TRIGGER settings_notify
 -- Starter categories (only if the table is empty)
 INSERT INTO categories (name, icon, color, monthly_limit, sort_order)
 SELECT * FROM (VALUES
-  ('Food & Dining',  '🍔', '#f59e0b', 500.00, 1),
-  ('Transport',      '🚗', '#3b82f6', 200.00, 2),
-  ('Shopping',       '🛍️', '#ec4899', 300.00, 3),
-  ('Bills',          '🧾', '#8b5cf6', 700.00, 4),
-  ('Entertainment',  '🎬', '#10b981', 150.00, 5),
+  ('Food & Dining',  '🍔', '#f59e0b', 8000.00, 1),
+  ('Transport',      '🚗', '#3b82f6', 3000.00, 2),
+  ('Shopping',       '🛍️', '#ec4899', 5000.00, 3),
+  ('Bills',          '🧾', '#8b5cf6', 6000.00, 4),
+  ('Entertainment',  '🎬', '#10b981', 2000.00, 5),
   ('Other',          '📦', '#6b7280', NULL,   6)
 ) AS v(name, icon, color, monthly_limit, sort_order)
 WHERE NOT EXISTS (SELECT 1 FROM categories);
@@ -224,3 +224,19 @@ SELECT r.keyword, c.id
   ) AS r(keyword, category_name)
   JOIN categories c ON c.name = r.category_name
  WHERE NOT EXISTS (SELECT 1 FROM category_rules);
+
+-- ---------------------------------------------------------------------------
+-- Daily saving for goals: either a fixed amount per day, or a target date
+-- from which the daily amount is calculated.
+-- ---------------------------------------------------------------------------
+ALTER TABLE goals ADD COLUMN IF NOT EXISTS daily_amount NUMERIC(12,2) CHECK (daily_amount IS NULL OR daily_amount > 0);
+ALTER TABLE goals ADD COLUMN IF NOT EXISTS last_daily_done_on DATE;   -- day we last sent "today's saving done"
+ALTER TABLE goals ADD COLUMN IF NOT EXISTS last_reminder_on DATE;     -- day we last sent the evening reminder
+
+ALTER TABLE notifications DROP CONSTRAINT IF EXISTS notifications_level_check;
+ALTER TABLE notifications ADD CONSTRAINT notifications_level_check CHECK (level IN ('warning', 'over', 'goal', 'reminder'));
+
+DROP TRIGGER IF EXISTS goals_notify ON goals;
+CREATE TRIGGER goals_notify
+  AFTER INSERT OR DELETE OR UPDATE OF name, icon, color, target_amount, target_date, daily_amount ON goals
+  FOR EACH ROW EXECUTE FUNCTION notify_goal_change();

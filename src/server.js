@@ -1,4 +1,5 @@
 require('dotenv').config();
+require('./db'); // sets TZ before anything reads the clock
 const path = require('path');
 const http = require('http');
 const express = require('express');
@@ -103,6 +104,19 @@ async function startListener() {
   await migrate();
   await startListener();
   // Catch up on anything that changed while the server was down.
+  // Evening reminders for daily savings that aren't done yet
+  setInterval(() => {
+    goals.remindGoals()
+      .then(async (created) => {
+        for (const n of created) io.emit('notification', n);
+        if (created.length) {
+          const { rows: [{ count }] } = await pool.query('SELECT COUNT(*)::int AS count FROM notifications WHERE NOT is_read');
+          io.emit('notifications:unread', count);
+        }
+      })
+      .catch((err) => console.error('Reminder check failed:', err));
+  }, 5 * 60 * 1000);
+
   const { rows } = await pool.query('SELECT id FROM goals');
   handleChange([currentPeriod()], rows.map((r) => r.id));
   server.listen(PORT, () => {

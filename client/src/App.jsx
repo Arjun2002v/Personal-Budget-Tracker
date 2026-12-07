@@ -1,21 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
-import { api, periodOf, CurrencyContext } from './lib.js';
+import { api, periodOf, CurrencyContext, LiveContext, formatMoney } from './lib.js';
 import Dashboard from './views/Dashboard.jsx';
-import Diary from './views/Diary.jsx';
+import CalendarView from './views/Diary.jsx';
 import Goals from './views/Goals.jsx';
 import Alerts from './views/Alerts.jsx';
 import Settings from './views/Settings.jsx';
 import AddExpenseSheet from './components/AddExpenseSheet.jsx';
 import Toasts from './components/Toasts.jsx';
+import Icon from './components/Icon.jsx';
 
-const TITLES = { dashboard: 'Dashboard', diary: 'Diary', goals: 'Goals', alerts: 'Alerts', settings: 'Budget' };
 const TABS = [
-  { id: 'dashboard', icon: '🏠', label: 'Dashboard' },
-  { id: 'diary', icon: '📒', label: 'Diary' },
-  { id: 'fab' },
-  { id: 'goals', icon: '🎯', label: 'Goals' },
-  { id: 'alerts', icon: '🔔', label: 'Alerts' },
+  { id: 'dashboard', icon: 'home', label: 'Home' },
+  { id: 'calendar', icon: 'calendar', label: 'Calendar' },
+  { id: 'goals', icon: 'target', label: 'Goals' },
+  { id: 'alerts', icon: 'bell', label: 'Alerts' },
 ];
 
 export default function App({ passwordEnabled }) {
@@ -26,7 +25,7 @@ export default function App({ passwordEnabled }) {
   const [unread, setUnread] = useState(0);
   const [toasts, setToasts] = useState([]);
   const [sheet, setSheet] = useState(null);       // { categoryId, date } when adding an expense
-  const currency = useRef('$');
+  const currency = useRef('₹');
   if (summary) currency.current = summary.currency;
 
   const loadSummary = useCallback(
@@ -35,7 +34,7 @@ export default function App({ passwordEnabled }) {
 
   const toast = useCallback((t) => {
     const key = `${Date.now()}-${Math.random()}`;
-    setToasts((ts) => [{ ...t, key }, ...ts].slice(0, 4));
+    setToasts((ts) => [{ ...t, key }, ...ts].slice(0, 3));
     setTimeout(() => setToasts((ts) => ts.filter((x) => x.key !== key)), 6000);
   }, []);
 
@@ -50,8 +49,8 @@ export default function App({ passwordEnabled }) {
     socket.on('notifications:unread', setUnread);
     socket.on('expense:imported', (e) => toast({
       level: 'ok',
-      title: `🏦 Tracked automatically: ${e.category.icon} ${e.category.name}`,
-      message: `${e.merchant || 'Bank payment'}: ${currency.current}${Number(e.amount).toFixed(2)} added to your diary.`,
+      title: `🏦 Tracked automatically · ${e.category.icon} ${e.category.name}`,
+      message: `${e.merchant || 'Bank payment'}: ${formatMoney(currency.current, e.amount)} added to your calendar.`,
     }));
     socket.on('notification', (n) => {
       toast(n);
@@ -65,49 +64,41 @@ export default function App({ passwordEnabled }) {
 
   if (!summary) return <div className="loading">Loading…</div>;
 
-  const props = { summary, tick, toast, setView, passwordEnabled };
+  const props = {
+    summary, tick, toast, setView, passwordEnabled,
+    onAdd: (categoryId, date) => setSheet({ categoryId, date }),
+    onSettings: () => setView('settings'),
+  };
 
   return (
     <CurrencyContext.Provider value={summary.currency}>
-      <div className="app">
-        <header className="topbar">
-          <h1>{TITLES[view]}</h1>
-          <div className="topbar-right">
-            <span className={`live ${live ? 'on' : ''}`} title="Real-time connection"><i />Live</span>
-            <button className="gear" aria-label="Budget settings" onClick={() => setView('settings')}>⚙️</button>
-          </div>
-        </header>
+      <LiveContext.Provider value={live}>
+        <div className="app">
+          <main key={view} className="view">
+            {view === 'dashboard' && <Dashboard {...props} />}
+            {view === 'calendar' && <CalendarView {...props} />}
+            {view === 'goals' && <Goals {...props} />}
+            {view === 'alerts' && <Alerts {...props} unread={unread} />}
+            {view === 'settings' && <Settings {...props} />}
+          </main>
 
-        <main key={view} className="view">
-          {view === 'dashboard' && <Dashboard {...props} />}
-          {view === 'diary' && <Diary {...props} onAdd={(categoryId, date) => setSheet({ categoryId, date })} />}
-          {view === 'goals' && <Goals {...props} />}
-          {view === 'alerts' && <Alerts {...props} unread={unread} />}
-          {view === 'settings' && <Settings {...props} />}
-        </main>
-
-        <nav className="tabbar">
-          {TABS.map((t) => t.id === 'fab' ? (
-            <button key="fab" className="fab" aria-label="Add expense" onClick={() => setSheet({})}>+</button>
-          ) : (
-            <button key={t.id} className={view === t.id ? 'active' : ''} onClick={() => setView(t.id)}>
-              <span className="bell">
-                {t.icon}
+          <nav className="tabbar">
+            {TABS.map((t) => (
+              <button key={t.id} className={view === t.id ? 'active' : ''} onClick={() => setView(t.id)} aria-label={t.label}>
+                <Icon name={t.icon} size={21} />
+                <span className="label">{t.label}</span>
                 {t.id === 'alerts' && unread > 0 && <i className="badge">{unread > 99 ? '99+' : unread}</i>}
-              </span>
-              {t.label}
-            </button>
-          ))}
-        </nav>
-      </div>
+              </button>
+            ))}
+          </nav>
+        </div>
 
-      {sheet && (
-        <AddExpenseSheet summary={summary} initial={sheet} onClose={() => setSheet(null)} />
-      )}
-      <Toasts toasts={toasts} onClick={(t) => {
-        setToasts((ts) => ts.filter((x) => x.key !== t.key));
-        if (t.id) setView(t.level === 'goal' ? 'goals' : 'alerts');
-      }} />
+        {sheet && <AddExpenseSheet summary={summary} initial={sheet} onClose={() => setSheet(null)} />}
+        <Toasts toasts={toasts} onClick={(t) => {
+          setToasts((ts) => ts.filter((x) => x.key !== t.key));
+          if (t.id) setView(t.level === 'goal' || t.level === 'reminder' ? 'goals' : 'alerts');
+        }} />
+      </LiveContext.Provider>
     </CurrencyContext.Provider>
   );
 }

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib.js';
 import AutoImport from './AutoImport.jsx';
+import PageHead from '../components/PageHead.jsx';
+import Icon from '../components/Icon.jsx';
 
-export default function Settings({ tick, toast, passwordEnabled }) {
+export default function Settings({ tick, toast, passwordEnabled, setView }) {
   const [settings, setSettings] = useState(null);
   const [cats, setCats] = useState([]);
 
@@ -38,9 +40,12 @@ export default function Settings({ tick, toast, passwordEnabled }) {
 
   return (
     <>
+      <PageHead title="Settings">
+        <button className="round-btn" aria-label="Back" onClick={() => setView('dashboard')}><Icon name="back" /></button>
+      </PageHead>
       {settings && (
         <form className="card form" onSubmit={saveSettings}>
-          <div className="card-head"><h3>Monthly budget</h3></div>
+          <div className="card-head"><h3>Monthly budget</h3><small className="muted">Indian time (IST)</small></div>
           <label className="row"><span>Budget</span>
             <input type="number" min="0" step="0.01" inputMode="decimal" required value={settings.monthly_budget}
                    onChange={(e) => setSettings({ ...settings, monthly_budget: e.target.value })} />

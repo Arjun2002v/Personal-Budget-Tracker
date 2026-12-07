@@ -1,8 +1,10 @@
 # Budget Tracker
 
-A minimal, mobile-first budget tracker in the style of a calorie-counter app:
-**Budget − Spent = Remaining**, a daily diary of expenses by category, savings goals,
-and **real-time notifications** when you go over budget or hit a savings milestone.
+A minimal, mobile-first budget tracker made for India: amounts are in **₹** with Indian digit grouping
+(₹1,00,000) and dates are in IST. You get a month calendar of your spending, **daily saving goals** with
+streaks, and **real-time notifications** when you go over budget or finish your daily saving.
+
+![Home](screenshots/1-home.png)
 
 | Layer     | Tech |
 |-----------|------|
@@ -12,22 +14,36 @@ and **real-time notifications** when you go over budget or hit a savings milesto
 | Real time | Socket.io |
 
 ## Features
-- **Dashboard**: progress ring, monthly budget equation, daily allowance, spend per category with limit bars.
-- **Diary**: day-by-day expenses grouped by category, with prev/next day navigation.
+- **Home**: what you've spent this month as one big number, plus a daily spending chart. There is one bar per day,
+  green when you were under your daily budget, amber when close, red when over, and a dashed line marks
+  the ₹/day allowance (tap a bar to see its day). Four stat cards follow: left to spend, spent today, saved today
+  and top category. Below them come today's savings per goal and category limits.
+- **Calendar**: a month grid with a coloured dot under each day (under, close or over the daily budget).
+  Tap a day to see that day's expenses.
+- **Daily saving goals**: save towards something by putting a little aside every day. Pick one of two plans:
+  - *Save daily*: you choose the amount (e.g. ₹300/day) and the app works out when you'll reach the target.
+  - *By a date*: you choose the date and the app works out how much to save each day. The amount is recalculated
+    each morning, so it goes up after a missed day and down after saving extra.
+
+  Each goal card shows today's amount, a one-tap **Save ₹X** button, a 🔥 streak and the last 14 days.
+  You get a notification when today's saving is done, one at 25/50/75/100%, and an evening reminder
+  (at `REMINDER_HOUR`, 8 pm by default) if you haven't saved yet.
 - **Add expense** sheet: before you save, it warns you if the expense will put you over a limit.
-- **Savings goals**: set a target (and an optional date) for something you want to buy, add or withdraw money,
-  and see the percentage saved, the amount left, how much to save per month, and whether you're on track this month.
 - **Alerts**:
   - 🟠 *Heads up* when a category or the whole month reaches 80% (`WARN_THRESHOLD`)
   - 🔴 *Over budget* when you go past a limit
-  - 🟢 Goal milestones at 25 / 50 / 75 / 100%
-  - Shown as in-app toasts and a badge count, and optionally as browser/OS notifications
+  - 🟢 Goal milestones and "today's saving done"; ⚫ evening saving reminders
+  - Shown as in-app toasts and a badge count, and optionally as phone notifications
     (turn them on from the Alerts tab).
 - **Auto-track bank debits**: forward your bank's debit alerts (SMS or email) from your phone and each one
   becomes an expense automatically: amount, merchant and category (from keyword rules you can edit).
   Credits, OTPs, reminders and declined payments are skipped, and the same alert is never counted twice.
   Imported expenses trigger the same live over-budget alerts.
-- **Budget settings** (⚙️): monthly budget, currency symbol, per-category limits, add or remove categories.
+- **Settings** (⚙️): monthly budget (default ₹30,000), per-category limits, auto-import setup.
+
+| Home | Calendar | Daily goals | New goal |
+|---|---|---|---|
+| ![](screenshots/1-home.png) | ![](screenshots/2-calendar.png) | ![](screenshots/3-goals.png) | ![](screenshots/4-new-goal.png) |
 
 ## How the real-time notifications work
 
@@ -81,7 +97,7 @@ npm run dev:client   # React on :5173 (proxies /api and /socket.io to :3000)
    Render reads `render.yaml` and creates the web app **and** a PostgreSQL database.
 3. When asked, fill in:
    - `APP_PASSWORD`: the password you'll use to open the app
-   - `TZ`: your time zone, e.g. `America/New_York`, `Europe/London` or `Asia/Kolkata`
+   - `TZ`: your time zone (default `Asia/Kolkata`, IST)
 4. Wait for the first deploy to finish (a few minutes), then open the `https://budget-tracker-xxxx.onrender.com` link on your phone and log in.
 5. Install it like an app:
    - **iPhone (Safari):** Share → **Add to Home Screen**
@@ -122,13 +138,14 @@ Later, a bank-data provider (Plaid, Setu, TrueLayer…) can feed the same `impor
 | Method | Path | Body / query |
 |---|---|---|
 | GET | `/api/summary?period=YYYY-MM` | |
+| GET | `/api/daily?period=YYYY-MM` | total and count for every day of the month |
 | GET | `/api/expenses?date=YYYY-MM-DD` or `?period=YYYY-MM` | |
 | POST | `/api/expenses` | `{ category_id, amount, note?, spent_on? }` |
 | DELETE | `/api/expenses/:id` | |
 | GET/POST | `/api/categories` | `{ name, icon?, color?, monthly_limit? }` |
 | PUT/DELETE | `/api/categories/:id` | |
 | GET/PUT | `/api/settings` | `{ monthly_budget, currency }` |
-| GET/POST | `/api/goals` | `{ name, target_amount, target_date?, icon?, color? }` |
+| GET/POST | `/api/goals` | `{ name, target_amount, daily_amount? \| target_date?, icon?, color? }` |
 | GET/PUT/DELETE | `/api/goals/:id` | GET includes contribution history |
 | POST | `/api/goals/:id/contributions` | `{ amount, type: "deposit" \| "withdraw", note?, contributed_on? }` |
 | DELETE | `/api/contributions/:id` | |
@@ -151,7 +168,7 @@ Socket.io events sent to clients: `notification`, `notifications:unread`, `budge
 db/schema.sql        tables, triggers, seed categories (safe to re-run)
 src/server.js        Express + Socket.io + Postgres LISTEN loop
 src/budget.js        monthly summary + over-budget detection
-src/goals.js         savings goals API + milestone detection
+src/goals.js         daily saving goals: plans, streaks, milestones, reminders
 src/routes.js        expenses, categories, settings, notifications API
 src/parser.js        reads bank debit alerts (amount, merchant, reference)
 src/importer.js      turns alerts into expenses + auto-import API

@@ -19,8 +19,8 @@ services:
         generateValue: true
       - key: APP_PASSWORD   # you'll be asked for this when you deploy
         sync: false
-      - key: TZ             # your time zone, e.g. America/New_York or Asia/Kolkata
-        sync: false
+      - key: TZ             # Indian time: "today" and "this month" follow IST
+        value: Asia/Kolkata
       - key: WARN_THRESHOLD
         value: "80"
 

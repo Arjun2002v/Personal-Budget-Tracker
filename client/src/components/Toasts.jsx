@@ -3,8 +3,8 @@ export default function Toasts({ toasts, onClick }) {
     <div className="toasts">
       {toasts.map((t) => (
         <div key={t.key} className={`toast ${t.level}`} onClick={() => onClick(t)}>
-          <b>{t.title}</b>
-          <span>{t.message}</span>
+          <i />
+          <div><b>{t.title}</b><span>{t.message}</span></div>
         </div>
       ))}
     </div>

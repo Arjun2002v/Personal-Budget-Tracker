@@ -20,7 +20,7 @@ function levelFor(spent, limit) {
 }
 
 const money = (currency, n) =>
-  `${currency}${Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  `${currency}${Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Totals for a month: overall budget + every category's spend vs its limit. */
 async function getSummary(period, db = pool) {

@@ -19,6 +19,18 @@ router.get('/summary', wrap(async (req, res) => {
   res.json(await getSummary(period));
 }));
 
+// ---- Spending per day (calendar dots + trends chart) ----------------------
+router.get('/daily', wrap(async (req, res) => {
+  const period = req.query.period || currentPeriod();
+  if (!isValidPeriod(period)) return bad(res, 'period must be YYYY-MM');
+  const { rows } = await pool.query(
+    `SELECT to_char(d, 'YYYY-MM-DD') AS date, COALESCE(SUM(e.amount), 0) AS total, COUNT(e.id)::int AS count
+       FROM generate_series($1::date, ($1::date + INTERVAL '1 month' - INTERVAL '1 day'), INTERVAL '1 day') AS d
+       LEFT JOIN expenses e ON e.spent_on = d::date
+      GROUP BY d ORDER BY d`, [`${period}-01`]);
+  res.json(rows.map((r) => ({ date: r.date, total: Number(r.total), count: r.count })));
+}));
+
 // ---- Expenses ------------------------------------------------------------
 router.get('/expenses', wrap(async (req, res) => {
   const { date, period } = req.query;
